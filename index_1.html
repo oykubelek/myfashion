@@ -1,0 +1,88 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="My Fashion">
+<title>My Fashion</title>
+<style>
+:root{--bg:#fff3f7;--card:#fff;--ink:#55293d;--mut:#98697e;--acc:#cf3f79;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}h1{font:600 30px Georgia,serif;margin:4px 0}h2{font-size:18px;margin:24px 0 8px}
+p{color:var(--mut);margin:6px 0}
+select,input[type=text],.btn{font:inherit;border-radius:12px;padding:12px;border:1px solid var(--mut);background:var(--card);color:var(--ink);width:100%;margin:4px 0;display:block;text-align:center}
+h1,h2{color:var(--acc)}.btn,.item,select{border-color:#f6b8d0!important;box-shadow:0 2px 8px #f6b8d055}.btn{border-radius:999px}
+.main{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+input[type=file]{display:none}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.item{background:var(--card);border-radius:12px;padding:6px;position:relative;text-align:center;font-size:12px}
+img{max-width:100%;border-radius:8px}.item img{aspect-ratio:1;object-fit:cover;width:100%}
+.x{position:absolute;top:4px;right:4px;border:0;border-radius:50%;width:28px;height:28px;background:var(--card);color:var(--ink)}
+#me{max-height:360px;display:block;margin:auto}
+</style></head><body><main>
+<h1>My Fashion</h1>
+<h2>Dolabım <small id="count"></small></h2>
+<select id="cat" aria-label="Parça türü"><option>Üst</option><option>Alt</option><option>Elbise</option><option>Dış giyim</option><option>Ayakkabı</option><option>Çanta</option><option>Aksesuar</option></select>
+<label class="btn">+ Bu türde parça ekle<input type="file" accept="image/*" id="itemIn" multiple></label>
+<select id="filter" aria-label="Dolapta göster"></select>
+<div class="grid" id="closet"></div>
+<h2>Kombin yap</h2>
+<select id="where" aria-label="Nereye"><option>Günlük</option><option>Okul</option><option>İş</option><option>Davet / düğün</option><option>Spor</option></select>
+<select id="weather" aria-label="Hava"><option>Ilık hava</option><option>Sıcak hava</option><option>Soğuk hava</option><option>Yağmurlu hava</option></select>
+<button class="btn main" id="go">Kombin öner</button>
+<p id="msg" role="status"></p>
+<div class="grid" id="outfit"></div>
+<button class="btn" id="keep" hidden>♡ Kombini kaydet</button>
+<h2>Favori kombinlerim</h2><div id="saved"></div>
+<p>Fotoğrafların sadece bu cihazda saklanır, hiçbir yere gönderilmez.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let data={items:[],saved:[]},last=null,db,canSave=true;
+const say=t=>$('msg').textContent=t;
+function open(){return new Promise((ok,no)=>{const r=indexedDB.open('myfashion',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function load(){try{db=await open();await new Promise((ok,no)=>{const r=db.transaction('s').objectStore('s').get('data');r.onsuccess=()=>{if(r.result)data=r.result;ok()};r.onerror=no})}catch(e){canSave=false;say('Bu tarayıcıda kayıt açılamadı; eklediklerin kalıcı olmayabilir.')}draw()}
+function save(){if(!canSave)return;try{const t=db.transaction('s','readwrite');t.objectStore('s').put(data,'data');t.onabort=()=>say('Kaydedilemedi, telefonda yer kalmamış olabilir.')}catch(e){say('Kaydedilemedi.')}}
+const img=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
+async function shrink(file,max){const u=URL.createObjectURL(file);try{const i=await img(u),k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)}finally{URL.revokeObjectURL(u)}}
+function card(it,del){const d=document.createElement('div');d.className='item';const i=new Image();i.src=it.src;i.alt=it.cat;d.append(i,it.cat);if(del){const b=document.createElement('button');b.className='x';b.textContent='✕';b.setAttribute('aria-label','Sil');b.onclick=()=>{data.items=data.items.filter(x=>x!==it);$('outfit').textContent='';$('keep').hidden=true;last=null;save();draw()};d.append(b)}return d}
+function draw(){
+ const f=$('filter').value||'Tümü',cats=['Tümü',...new Set(data.items.map(x=>x.cat))];
+ $('filter').replaceChildren(...cats.map(c=>new Option(c)));$('filter').value=cats.includes(f)?f:'Tümü';
+ $('count').textContent='('+data.items.length+' parça)';
+ $('closet').replaceChildren(...data.items.filter(x=>$('filter').value==='Tümü'||x.cat===$('filter').value).map(i=>card(i,true)));
+ $('saved').replaceChildren(...(data.saved||[]).map(o=>{const w=document.createElement('div'),h=document.createElement('p'),g=document.createElement('div'),b=document.createElement('button');h.textContent=o.name;g.className='grid';g.append(...o.items.map(i=>card(i)));b.className='btn';b.textContent='Favoriden çıkar';b.onclick=()=>{data.saved=data.saved.filter(x=>x!==o);save();draw()};w.append(h,g,b);return w}))
+}
+$('filter').onchange=draw;
+$('keep').onclick=()=>{if(!last)return;(data.saved=data.saved||[]).unshift(last);last=null;$('keep').hidden=true;save();draw()};
+$('itemIn').onchange=async e=>{for(const f of [...e.target.files]){try{data.items.push({src:await shrink(f,600),cat:$('cat').value})}catch(x){say('Bir fotoğraf açılamadı.')}}save();draw();e.target.value=''};
+
+const hsl=src=>img(src).then(i=>{const c=document.createElement('canvas');c.width=c.height=40;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(i,0,0,40,40);const d=g.getImageData(8,8,24,24).data,b={};
+for(let p=0;p<d.length;p+=4){const r=d[p]/255,gr=d[p+1]/255,bl=d[p+2]/255,M=Math.max(r,gr,bl),m=Math.min(r,gr,bl),l=(M+m)/2,x=M-m,s=x?x/(1-Math.abs(2*l-1)):0;let h=0;if(x)h=60*(M===r?((gr-bl)/x+6)%6:M===gr?(bl-r)/x+2:(r-gr)/x+4);
+const n=l<.18?'siyah':l>.85?'beyaz':s<.18?'gri':'h'+Math.round(h/30)%12;const w=n==='beyaz'?.4:1;(b[n]=b[n]||{n,h,l,w:0}).w+=w}
+return Object.values(b).sort((a,z)=>z.w-a.w)[0]});
+const neutral=c=>c.n[0]!=='h';
+function score(cols,dark){let p=0;for(let i=0;i<cols.length;i++){if(dark&&(neutral(cols[i])||cols[i].l<.4))p+=1;for(let j=i+1;j<cols.length;j++){const a=cols[i],b=cols[j];if(neutral(a)||neutral(b)){p+=2;continue}let d=Math.abs(a.h-b.h);d=Math.min(d,360-d);p+=d<35?2:d>150?1.5:d<70?.5:-3}}const n=cols.length;return p/Math.max(1,n*(n-1)/2)+Math.random()*.5}
+$('go').onclick=async()=>{
+ const list=data.items.slice(),of=c=>list.filter(x=>x.cat===c),any=a=>a[Math.random()*a.length|0];
+ const top=of('Üst'),bot=of('Alt'),dress=of('Elbise');
+ $('outfit').textContent='';$('keep').hidden=true;last=null;
+ if(!dress.length&&!(top.length&&bot.length))return say('En az bir üst ve bir alt, ya da bir elbise ekle.');
+ $('go').disabled=true;say('Kombin hazırlanıyor…');
+ try{
+  const text=($('where').value+' '+$('weather').value).toLocaleLowerCase('tr'),dark=/resmi|iş|düğün|davet/.test(text),cold=/soğuk|kış|yağmur/.test(text);
+  const cols=new Map();for(const x of list)cols.set(x,await hsl(x.src));
+  let best,bs=-1e9;
+  for(let t=0;t<200;t++){
+   const useD=dress.length&&(!(top.length&&bot.length)||Math.random()<.4);
+   const o=useD?[any(dress)]:[any(top),any(bot)];
+   for(const c of ['Ayakkabı','Çanta','Aksesuar'])if(of(c).length)o.push(any(of(c)));
+   if(of('Dış giyim').length&&cold)o.push(any(of('Dış giyim')));
+   const s=score(o.map(x=>cols.get(x)),dark);if(s>bs){bs=s;best=o}
+  }
+  $('outfit').replaceChildren(...best.map(i=>card(i)));
+  const c=best.map(x=>cols.get(x)),v=c.filter(x=>!neutral(x)).length;
+  last={name:$('where').value+' · '+$('weather').value,items:best};$('keep').hidden=false;say((v===0?'Nötr renklerden sade ve şık bir kombin.':v===1?'Tek canlı renk, gerisi nötr: dengeli bir kombin.':'Renkleri birbiriyle uyumlu parçaları seçtim.')+(of('Ayakkabı').length?'':' Ayakkabı eklersen kombin tamamlanır.'));
+ }catch(e){say('Kombin yapılamadı, tekrar dene.')}
+ finally{$('go').disabled=false}
+};
+load();
+</script></body></html>
